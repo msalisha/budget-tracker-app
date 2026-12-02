@@ -242,6 +242,7 @@ form.add.debtadd .form-row .btn { min-height: 42px; }
 li.debt.cleared .d-field input { color: var(--muted); }
 .d-field input[type="month"] { font-size: 15px; font-weight: 600; -webkit-appearance: none; appearance: none; min-height: 24px; }
 #monthnav[hidden] { display: none; } /* the month bar only applies to the Budget tab */
+.assets[hidden] { display: none; }
 @media (max-width: 560px) { .d-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .d-top { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .d-name { min-width: 0; }
@@ -624,8 +625,19 @@ body { min-height: 100vh; min-height: 100dvh; -webkit-tap-highlight-color: trans
         <div class="stats">
           <div class="stat"><span>Per month</span><b class="num" id="dMonthly"></b></div>
           <div class="stat"><span>Final payment</span><b class="num" id="dLast"></b></div>
+          <div class="stat"><span>You have</span><b class="num" id="dHave"></b></div>
+          <div class="stat"><span>Net worth</span><b class="num" id="dNet"></b></div>
         </div>
       </div>
+
+      <section class="list" aria-labelledby="hAssets">
+        <div class="list-head fold"><h2 id="hAssets"><button type="button" class="sec-toggle" data-sec="assets" aria-controls="assetsBody">What you have<i class="chev" aria-hidden="true"></i></button></h2><span class="tot num" id="sumAssets"></span></div>
+        <div class="assets" id="assetsBody" data-part="assets">
+          <label class="asset"><span>Savings</span><input id="aSavings" class="num" inputmode="decimal" placeholder="$0" aria-label="Savings"></label>
+          <label class="asset"><span>Investments</span><input id="aInvest" class="num" inputmode="decimal" placeholder="$0" aria-label="Investments"></label>
+          <label class="asset"><span>KiwiSaver</span><input id="aKiwi" class="num" inputmode="decimal" placeholder="$0" aria-label="KiwiSaver"></label>
+        </div>
+      </section>
 
       <section class="list" aria-labelledby="hDebts">
         <div class="list-head fold"><h2 id="hDebts"><button type="button" class="sec-toggle" data-sec="debts" aria-controls="debtsBody">Debts<i class="chev" aria-hidden="true"></i></button></h2><span class="tot num" id="dRepaid"></span></div>
@@ -653,7 +665,7 @@ body { min-height: 100vh; min-height: 100dvh; -webkit-tap-highlight-color: trans
       </section>
 
       <div class="foot">
-        <span>These figures are yours to keep up to date, for example from your statements each month. Nothing here is calculated, and ticking bills on the Budget tab doesn’t change them.</span>
+        <span>These figures are yours to keep up to date, for example from your statements each month. Nothing here is calculated except the totals, and ticking bills on the Budget tab doesn’t change them.</span>
       </div>
     </div>
   </div>
@@ -1058,6 +1070,8 @@ function sortedDebts() {
   return Object.values(state.debts).sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0) || (a.name || '').localeCompare(b.name || ''));
 }
 const owedOf = d => Number(d.owed) || 0;
+// What you have: figures you type in yourself, like the debts. Net worth is what you have minus what you owe.
+const ASSETS = [['aSavings', 'savings'], ['aInvest', 'investments'], ['aKiwi', 'kiwisaver']];
 // One editable figure on a debt. Money and rates show formatted, and switch to the plain number while you type.
 function debtField(d, key, label, kind) {
   const l = document.createElement('label'); l.className = 'd-field';
@@ -1194,6 +1208,11 @@ function renderDebts() {
   $('dTotal').textContent = money(total);
   $('dMonthly').textContent = money(monthly);
   $('dLast').textContent = last ? labelOf(last) : '—';
+  const a = state.assets, have = ASSETS.reduce((s, [, k]) => s + (Number(a[k]) || 0), 0);
+  $('dHave').textContent = money(have);
+  $('dNet').textContent = money(have - total);
+  $('sumAssets').innerHTML = '<b>' + esc(money(have)) + '</b> in total';
+  for (const [id, k] of ASSETS) { const el = $(id); if (document.activeElement !== el) el.value = money(a[k]); el.readOnly = !state.canEdit; }
   $('dRepaid').innerHTML = '<b>' + esc(money(total)) + '</b> owed · ' + owing.length + (owing.length === 1 ? ' debt' : ' debts');
   // Keep the cursor where it was when a save redraws the list
   const focusId = document.activeElement && document.activeElement.closest('#lDebts') ? document.activeElement.id : null;
@@ -1491,7 +1510,7 @@ $('themeBtn').onclick = () => {
 
 /* ---------- folding sections ---------- */
 // Lists start folded so each tab opens on its summary; what you open or close is remembered on this device
-const FOLD_DEFAULTS = { bills: true, spend: true, debts: true, budgetStats: false };
+const FOLD_DEFAULTS = { bills: true, spend: true, debts: true, assets: false, budgetStats: false };
 state.collapsed = (() => { try { return { ...FOLD_DEFAULTS, ...(JSON.parse(load('mm-collapsed') || '{}') || {}) }; } catch (e) { return { ...FOLD_DEFAULTS }; } })();
 function applyCollapse() {
   document.querySelectorAll('[data-sec]').forEach(b => {
@@ -1565,6 +1584,19 @@ $('income').onchange = e => {
   saveMonths(Object.fromEntries(ks.map(k => [k, { income: n }])),
     'Income updated for ' + labelOf(state.current) + (ks.length > 1 ? ' onwards' : ''));
 };
+
+for (const [id, k] of ASSETS) {
+  const el = $(id);
+  el.onfocus = () => { el.value = Number(state.assets[k]) || ''; el.select(); };
+  el.onblur = () => { el.value = money(state.assets[k]); };
+  el.onkeydown = e => { if (e.key === 'Enter') el.blur(); };
+  el.onchange = async () => {
+    const n = el.value.trim() === '' ? 0 : parseAmt(el.value);
+    if (n === null) { el.value = money(state.assets[k]); toast('Type a number, like 1500'); return; }
+    state.assets = { ...state.assets, [k]: n }; renderAll();
+    try { await state.adoc.set(state.assets); toast('Saved ' + el.closest('label').firstElementChild.textContent); } catch (e) { toast(failMsg(e)); }
+  };
+}
 
 $('addForm').onsubmit = e => {
   e.preventDefault();
