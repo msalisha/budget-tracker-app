@@ -242,7 +242,7 @@ form.add.debtadd .form-row .btn { min-height: 42px; }
 li.debt.cleared .d-field input { color: var(--muted); }
 .d-field input[type="month"] { font-size: 15px; font-weight: 600; -webkit-appearance: none; appearance: none; min-height: 24px; }
 #monthnav[hidden] { display: none; } /* the month bar only applies to the Budget tab */
-.assets[hidden] { display: none; }
+[data-part][hidden] { display: none !important; } /* folded sections: their own display (grid, flex) would otherwise keep them on screen */
 @media (max-width: 560px) { .d-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .d-top { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .d-name { min-width: 0; }
