@@ -680,7 +680,7 @@ body { min-height: 100vh; min-height: 100dvh; -webkit-tap-highlight-color: trans
           <span class="sub" id="pSub"></span>
         </div>
         <div class="stats">
-          <div class="stat"><span>Owed now</span><b class="num" id="pOwed"></b></div>
+          <div class="stat"><span id="pOwedLabel">Owed now</span><b class="num" id="pOwed"></b></div>
           <div class="stat"><span>Extra a month</span><b class="num" id="pExtra"></b></div>
           <div class="stat"><span>Interest to pay</span><b class="num" id="pInt"></b></div>
           <div class="stat"><span>Interest saved</span><b class="num" id="pSaved"></b></div>
@@ -689,6 +689,10 @@ body { min-height: 100vh; min-height: 100dvh; -webkit-tap-highlight-color: trans
 
       <section class="card" aria-labelledby="hPlans">
         <div class="list-head"><h2 id="hPlans">Compare plans</h2></div>
+        <div class="filters" role="group" aria-label="Which debts to include">
+          <button type="button" class="chip fchip" data-f="all" aria-pressed="true">All debts</button>
+          <button type="button" class="chip fchip" data-f="interest" aria-pressed="false">Only ones charging interest</button>
+        </div>
         <p>How much of each month’s Left over goes to paying off debt. Tap a plan to see it below.</p>
         <div class="plans" id="pPlans" role="group" aria-label="Payoff plans"></div>
       </section>
@@ -1254,9 +1258,11 @@ function leftoverIn(k) {
 }
 // Month by month: interest is added, regular payments made, then the extra goes to one debt at a time.
 // A debt cleared early keeps its regular payment going to the others until its planned end, since the budget still sets it aside.
+// The debts the Payoff tab works with: everything still owed, or only debts that charge interest
+function payoffDebts() { return sortedDebts().filter(d => owedOf(d) > 0 && (state.payoffFree || Number(d.rate) > 0)); }
 function simulate(share, strategy, plannedEnd) {
   const start = calNow(), MAX = 600;
-  const ds = sortedDebts().filter(d => owedOf(d) > 0).map(d => ({ d, bal: owedOf(d), r: (Number(d.rate) || 0) / 1200, pay: regularPay(d, start), end: null }));
+  const ds = payoffDebts().map(d => ({ d, bal: owedOf(d), r: (Number(d.rate) || 0) / 1200, pay: regularPay(d, start), end: null }));
   const total0 = ds.reduce((s, x) => s + x.bal, 0), series = [total0];
   let k = start, interest = 0, extraSum = 0, extraMonths = 0;
   for (let n = 0; n < MAX && ds.some(x => x.end === null); n++, k = nextKey(k)) {
@@ -1299,11 +1305,17 @@ function soonerText(r, base) {
 
 function renderPayoff() {
   $('title').textContent = 'Payoff';
-  const owing = sortedDebts().filter(d => owedOf(d) > 0);
+  const owing = payoffDebts(), allOwing = sortedDebts().filter(d => owedOf(d) > 0), freeCount = allOwing.filter(d => !(Number(d.rate) > 0)).length;
+  document.querySelectorAll('.fchip').forEach(c => {
+    c.setAttribute('aria-pressed', (c.dataset.f === 'all') === state.payoffFree ? 'true' : 'false');
+    c.textContent = c.dataset.f === 'all' ? 'All debts (' + allOwing.length + ')' : 'Only ones charging interest (' + (allOwing.length - freeCount) + ')';
+  });
+  $('pOwedLabel').textContent = state.payoffFree ? 'Owed now' : 'Owed with interest';
   state.plan = Math.min(3, Math.max(0, state.plan));
   if (!owing.length) {
     $('pLabel').textContent = 'Debt-free'; $('pFree').textContent = 'Now';
-    $('pSub').textContent = 'Nothing is owed on the Debts tab.';
+    $('pSub').textContent = !state.payoffFree && allOwing.length ? 'None of your debts charge interest. Tap All debts to include the interest-free ones.' : 'Nothing is owed on the Debts tab.';
+    $('pFree').textContent = !state.payoffFree && allOwing.length ? '—' : 'Now';
     ['pOwed', 'pExtra', 'pInt', 'pSaved'].forEach(id => $(id).textContent = '—');
     ['pPlans', 'pChart', 'pKey', 'pLines', 'pLinesKey', 'pAxis', 'pTable'].forEach(id => $(id).innerHTML = '');
     $('pLinesFor').textContent = ''; $('pHow').textContent = ''; $('pFoot').textContent = '';
@@ -1376,7 +1388,8 @@ function renderPayoff() {
   $('pFoot').textContent = 'Estimates from your Debts tab (owed, per month, interest) and each month’s Left over on the Budget tab, starting ' + labelOf(start) + '. '
     + 'Months after ' + labelOf(ks[ks.length - 1]) + ' use that month’s Left over, and a month that’s over budget adds nothing. '
     + 'When a debt is cleared early, its regular payment goes to the next one until its planned last payment. '
-    + 'No extra follows each debt’s regular payment, so it can differ by a month from the last payment dates on the Debts tab. Nothing here changes your budget.';
+    + 'No extra follows each debt’s regular payment, so it can differ by a month from the last payment dates on the Debts tab. Nothing here changes your budget.'
+    + (state.payoffFree || !freeCount ? '' : ' Interest-free debts are left out here (' + freeCount + '): their payments still come out of your budget as usual, but none of the extra goes to them.');
 }
 
 function drawPayoffChart(plans) {
@@ -1568,6 +1581,8 @@ $('next').onclick = () => { const ks = keys(); setMonth(ks[ks.indexOf(state.curr
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => setView(t.dataset.view));
 state.strategy = load('mm-strategy') === 'snowball' ? 'snowball' : 'avalanche';
 state.plan = [0, 1, 2, 3].includes(Number(load('mm-plan'))) && load('mm-plan') !== null ? Number(load('mm-plan')) : 3;
+state.payoffFree = load('mm-payoff-free') !== 'no';
+document.querySelectorAll('.fchip').forEach(c => c.onclick = () => { state.payoffFree = c.dataset.f === 'all'; store('mm-payoff-free', state.payoffFree ? 'yes' : 'no'); renderAll(); });
 document.querySelectorAll('.pchip').forEach(c => c.onclick = () => { state.strategy = c.dataset.s; store('mm-strategy', state.strategy); renderAll(); });
 { let w = innerWidth, t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (innerWidth === w) return; w = innerWidth; fitBig(); if (state.view === 'payoff' && cur()) renderPayoff(); }, 150); }); }
 if (document.fonts) document.fonts.ready.then(fitBig);
