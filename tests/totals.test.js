@@ -55,6 +55,8 @@ const cents = s => { const n = Math.round(Number(String(s).replace(/[^0-9.]/g, '
 
     // Compare the top of the screen with the lines on screen (unticked lines only)
     const summary = async (when, expectGym) => {
+      // Wait for the entrance animation and any count-up to finish, so the figures read are the final ones
+      await page.waitForFunction(() => !document.body.classList.contains('entering') && ![...document.querySelectorAll('.hero .big')].some(e => e._raf), null, { timeout: 5000 });
       const r = await page.evaluate(() => {
         const sum = sel => [...document.querySelectorAll(sel + ' li.item:not(.paid) .amt')].map(i => i.value);
         return { month: document.getElementById('month').value, income: document.getElementById('income').value,
