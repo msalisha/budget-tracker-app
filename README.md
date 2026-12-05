@@ -10,6 +10,10 @@ Your data is stored **on your phone only**, in the browser's storage for this ap
 2. Tap **Share**, then **Add to Home Screen**, then **Add**.
 3. Open **Budget** from your Home Screen and tap **Import backup** to load your data.
 
+## Look
+
+Tap the round sparkle button at the top right to choose the colours (Teal & sunshine, Mint & peach or Lilac & lemon) and light, dark or Auto. The choice is saved on the phone.
+
 ## Backups
 
 Tap **Backup** at the top of the app:
