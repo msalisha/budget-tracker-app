@@ -73,11 +73,11 @@
 body[data-view="budget"] { --brand: var(--lime); --brand-text: var(--lime); }
 body[data-view="debts"] { --brand: var(--rose); --brand-text: var(--rose); }
 body[data-view="payoff"] { --brand: var(--amber); --brand-text: var(--amber); }
-/* Payoff plans: no extra is grey and dashed; 25%, 50% and all of the leftover are teal, violet and orange
+/* Payoff plans: no extra is grey and dashed; 25%, 50%, 75% and all of the leftover are teal, violet, pink and orange
    (checked for colour-blind separation on both themes' surfaces) */
-:root { --p0: #8f9bbd; --p1: #0891b2; --p2: #8b5cf6; --p3: #d97706; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --p0: #566180; --p1: #0891b2; --p2: #7c3aed; --p3: #d97706; } }
-:root[data-theme="light"] { --p0: #566180; --p1: #0891b2; --p2: #7c3aed; --p3: #d97706; }
+:root { --p0: #8f9bbd; --p1: #0891b2; --p2: #8b5cf6; --p3: #db2777; --p4: #d97706; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --p0: #566180; --p1: #0891b2; --p2: #7c3aed; --p3: #db2777; --p4: #d97706; } }
+:root[data-theme="light"] { --p0: #566180; --p1: #0891b2; --p2: #7c3aed; --p3: #db2777; --p4: #d97706; }
 
 * { box-sizing: border-box }
 body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 16px; line-height: 1.5; transition: background .25s; }
@@ -296,6 +296,7 @@ form.add.debtadd .btn { align-self: end; min-height: 42px; }
 .btn.danger { background: var(--signal); color: var(--on-signal); }
 @media (max-width: 560px) {
   form.add { grid-template-columns: minmax(0, 1fr) 100px; }
+  form.add:not(.debtadd) #addName { grid-column: 1 / -1; }
   form.add.debtadd { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   form.add.debtadd #ndName { grid-column: 1 / -1; }
 }
@@ -436,8 +437,9 @@ tbody tr:hover td { background: var(--hover); }
 .card > * { min-width: 0; }
 .card p { margin: 0; color: var(--muted); font-size: 14px; }
 .card .list-head h2 { display: inline-flex; align-items: center; gap: 10px; }
-.plans { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-@media (max-width: 640px) { .plans { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.plans { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+/* On a phone: No extra across the top as the starting point, then the four leftover plans two by two */
+@media (max-width: 640px) { .plans { grid-template-columns: repeat(2, minmax(0, 1fr)); } .plan[data-p="0"] { grid-column: 1 / -1; } }
 .plan { --pc: var(--p0); text-align: left; display: grid; gap: 4px; align-content: start; padding: 12px; border-radius: var(--r-md); min-width: 0;
   background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); box-shadow: inset 0 1px 0 var(--panel-hi); }
 .plan[aria-pressed="true"] { border-color: var(--pc); box-shadow: inset 0 0 0 1px var(--pc), 0 0 calc(18px * var(--glow)) color-mix(in srgb, var(--pc) 30%, transparent); }
@@ -448,7 +450,7 @@ tbody tr:hover td { background: var(--hover); }
 .plan .p-gain { font-size: 13px; color: var(--muted); }
 .plan .p-gain b { color: var(--fg); font-weight: 600; }
 .plan[aria-pressed="true"] .p-name { color: var(--fg); }
-.p1 { --pc: var(--p1); } .p2 { --pc: var(--p2); } .p3 { --pc: var(--p3); }
+.p1 { --pc: var(--p1); } .p2 { --pc: var(--p2); } .p3 { --pc: var(--p3); } .p4 { --pc: var(--p4); }
 .chart { position: relative; min-width: 0; touch-action: pan-y; }
 .chart svg { display: block; overflow: visible; }
 .chart text { font-family: var(--mono); font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
@@ -456,9 +458,9 @@ tbody tr:hover td { background: var(--hover); }
 .chart .axis { stroke: var(--line); stroke-width: 1; }
 .chart .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart .ln.sel { stroke-width: 3; }
-.chart .ln0 { stroke: var(--p0); stroke-dasharray: 5 4; } .chart .ln1 { stroke: var(--p1); } .chart .ln2 { stroke: var(--p2); } .chart .ln3 { stroke: var(--p3); }
+.chart .ln0 { stroke: var(--p0); stroke-dasharray: 5 4; } .chart .ln1 { stroke: var(--p1); } .chart .ln2 { stroke: var(--p2); } .chart .ln3 { stroke: var(--p3); } .chart .ln4 { stroke: var(--p4); }
 .chart .dot { stroke: var(--surface); stroke-width: 2; }
-.chart .dot0 { fill: var(--p0); } .chart .dot1 { fill: var(--p1); } .chart .dot2 { fill: var(--p2); } .chart .dot3 { fill: var(--p3); }
+.chart .dot0 { fill: var(--p0); } .chart .dot1 { fill: var(--p1); } .chart .dot2 { fill: var(--p2); } .chart .dot3 { fill: var(--p3); } .chart .dot4 { fill: var(--p4); }
 .chart text.end { fill: var(--fg); font-weight: 600; }
 .chart .cross { stroke: var(--fg); stroke-width: 1; opacity: .35; }
 .tip { position: absolute; pointer-events: none; background: var(--tip-bg); color: var(--fg); border: 1px solid var(--line-hi); border-radius: 8px; padding: 8px 10px;
@@ -491,6 +493,7 @@ ol.dlines li { display: grid; gap: 6px; }
 /* ---------- Theme switch ---------- */
 .kicker-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 -16px; }
 .kicker-row .kicker { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+@media (max-width: 560px) { .kicker-row .kicker { visibility: hidden; } } /* decorative; too narrow to read on a phone */
 .theme-btn { display: inline-flex; align-items: center; gap: 8px; background: var(--soft); border: 1px solid var(--line); border-radius: 99px; padding: 4px 12px;
   font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; flex: none; }
 .theme-btn::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(90deg, var(--fg) 50%, transparent 50%); box-shadow: 0 0 0 1.5px var(--fg); }
@@ -548,7 +551,7 @@ body { min-height: 100vh; min-height: 100dvh; -webkit-tap-highlight-color: trans
 </style>
 </head>
 <body>
-<div class="wrap" id="app">
+<main class="wrap" id="app">
   <div class="top">
     <div class="tabs" role="tablist" aria-label="Pages">
       <button class="tab" role="tab" id="tabBudget" data-view="budget" aria-selected="true"><span class="long">BUDGET</span><span class="short">BUDGET</span></button>
@@ -591,7 +594,7 @@ body { min-height: 100vh; min-height: 100dvh; -webkit-tap-highlight-color: trans
       </section>
 
       <section class="list" aria-labelledby="hSpend">
-        <div class="list-head fold"><h2 id="hSpend"><button type="button" class="sec-toggle" data-sec="spend" aria-controls="lSpend">Spending &amp; extras<i class="chev" aria-hidden="true"></i></button></h2><span class="tot num" id="sumSpend"></span></div>
+        <div class="list-head fold"><h2 id="hSpend"><button type="button" class="sec-toggle" data-sec="spend" aria-controls="lSpend">Spending<i class="chev" aria-hidden="true"></i></button></h2><span class="tot num" id="sumSpend"></span></div>
         <ul class="items" id="lSpend" data-part="spend"></ul>
       </section>
 
@@ -722,7 +725,7 @@ body { min-height: 100vh; min-height: 100dvh; -webkit-tap-highlight-color: trans
 
       <section class="card" aria-labelledby="hTable">
         <div class="list-head"><h2 id="hTable">The numbers</h2></div>
-        <div class="cmp-wrap"><table>
+        <div class="cmp-wrap" tabindex="0" role="region" aria-label="The numbers for each plan"><table>
           <thead><tr><th>Plan</th><th>Debt-free</th><th class="r">Extra / mo</th><th class="r">Interest</th></tr></thead>
           <tbody id="pTable"></tbody>
         </table></div>
@@ -734,7 +737,7 @@ body { min-height: 100vh; min-height: 100dvh; -webkit-tap-highlight-color: trans
     </div>
   </div>
 
-</div>
+</main>
 <div class="toast" id="toast" hidden></div>
 <div class="statusbar-fill" aria-hidden="true"></div>
 <input type="file" id="importFile" class="visually-hidden" accept=".json,application/json" tabindex="-1" aria-hidden="true">
@@ -1108,7 +1111,7 @@ function debtRow(d) {
     const ow = document.createElement('span'); ow.className = 'd-sum-owed num'; ow.textContent = owedOf(d) > 0 ? money(owedOf(d)) : 'Paid off';
     const meta = document.createElement('span'); meta.className = 'd-sum-meta num';
     meta.textContent = [Number(d.monthly) ? money(d.monthly) + '/mo' : null, d.lastPayment ? 'last ' + labelOf(d.lastPayment) : null,
-      (Number(d.rate) || 0) + '%'].filter(Boolean).join(' · ');
+      Number(d.rate) ? Number(d.rate) + '%' : 'interest\u2011free'].filter(Boolean).join(' · ');
     btn.append(nm, ow, meta);
     if (state.canEdit) btn.setAttribute('aria-label', (d.name || 'Debt') + ', ' + ow.textContent + ' owed, ' + meta.textContent + '. Tap to edit.');
     li.append(btn); return li;
@@ -1173,10 +1176,13 @@ function matchPlan() {
         added.push(k);
       } else if (!due && bill && !bill.paid) {
         work[k] = list.filter(i => i !== bill); removed.push(k);
-      } else if (due && bill && owing && round2(Number(bill.amount) || 0) !== round2(monthly)) odd.push(labelOf(k) + ' (' + money(bill.amount) + ')');
+      } else if (due && bill && owing && round2(Number(bill.amount) || 0) !== round2(monthly)) odd.push([k, round2(Number(bill.amount) || 0)]);
     }
     if (added.length || removed.length) lines.push({ name: d.name, added, removed, monthly, owing, last });
-    if (odd.length) notes.push(d.name + ': ' + odd.join(', ') + (odd.length === 1 ? ' differs' : ' differ') + ' from its ' + money(monthly) + ' a month');
+    if (odd.length) {   // "Car loan: $320 in Dec 2026 – Jan 2029, not its $25 a month"
+      const byAmt = {}; odd.forEach(([k, a]) => (byAmt[a] ||= []).push(k));
+      notes.push(d.name + ': ' + Object.entries(byAmt).map(([a, ks]) => money(a) + ' in ' + monthRanges(ks)).join(', ') + ', not its ' + money(monthly) + ' a month');
+    }
   }
   const patches = Object.fromEntries(Object.entries(work).map(([k, v]) => [k, { items: v }]));
   return { patches, lines, skipped, notes };
@@ -1233,6 +1239,7 @@ const PLANS = [
   { share: 0, name: 'No extra', short: 'No extra' },
   { share: 0.25, name: '25% of leftover', short: '25%' },
   { share: 0.5, name: '50% of leftover', short: '50%' },
+  { share: 0.75, name: '75% of leftover', short: '75%' },
   { share: 1, name: 'All leftover', short: '100%' },
 ];
 function durationText(n) {
@@ -1303,15 +1310,32 @@ function soonerText(r, base) {
   return n > 0 ? durationText(n) + ' sooner' : 'Same as now';
 }
 
+// Debts a plan never clears: no payment set, or a payment that doesn't cover the interest
+function stuckText(p) {
+  const stuck = p.debts.filter(d => !p.ends[d.id]);
+  if (!stuck.length) return '';
+  const noPay = stuck.filter(d => !regularPay(d, p.start)), list = ds => ds.map(d => d.name || 'Debt').join(', ');
+  const parts = [];
+  if (stuck.length > noPay.length) parts.push(list(stuck.filter(d => regularPay(d, p.start))) + (stuck.length - noPay.length === 1 ? ': its payment doesn’t' : ': their payments don’t') + ' cover the interest');
+  if (noPay.length) parts.push(list(noPay) + ': no monthly payment or last payment month set');
+  return (stuck.length === 1 ? '1 debt never clears. ' : stuck.length + ' debts never clear. ') + parts.join('; ') + '.';
+}
+// How many months the chart and the debt bars show: up to the last plan that clears, plus a little room
+function payoffSpan(plans) {
+  const done = plans.filter(p => p.free).map(p => p.months);
+  return done.length ? Math.max(12, Math.max(...done) + Math.ceil(Math.max(...done) * 0.1)) : 120;
+}
+
 function renderPayoff() {
   $('title').textContent = 'Payoff';
   const owing = payoffDebts(), allOwing = sortedDebts().filter(d => owedOf(d) > 0), freeCount = allOwing.filter(d => !(Number(d.rate) > 0)).length;
   document.querySelectorAll('.fchip').forEach(c => {
     c.setAttribute('aria-pressed', (c.dataset.f === 'all') === state.payoffFree ? 'true' : 'false');
-    c.textContent = c.dataset.f === 'all' ? 'All debts (' + allOwing.length + ')' : 'Only ones charging interest (' + (allOwing.length - freeCount) + ')';
+    c.textContent = c.dataset.f === 'all' ? 'All debts (' + allOwing.length + ')' : 'With interest (' + (allOwing.length - freeCount) + ')';
+    c.setAttribute('aria-label', c.dataset.f === 'all' ? 'All debts, ' + allOwing.length : 'Only debts that charge interest, ' + (allOwing.length - freeCount));
   });
   $('pOwedLabel').textContent = state.payoffFree ? 'Owed now' : 'Owed with interest';
-  state.plan = Math.min(3, Math.max(0, state.plan));
+  state.plan = Math.min(PLANS.length - 1, Math.max(0, state.plan));
   if (!owing.length) {
     $('pLabel').textContent = 'Debt-free'; $('pFree').textContent = 'Now';
     $('pSub').textContent = !state.payoffFree && allOwing.length ? 'None of your debts charge interest. Tap All debts to include the interest-free ones.' : 'Nothing is owed on the Debts tab.';
@@ -1326,24 +1350,27 @@ function renderPayoff() {
   // Hero: the chosen plan
   $('pLabel').textContent = 'Debt-free · ' + sel.name.toLowerCase();
   $('pFree').textContent = freeText(sel);
-  $('pSub').textContent = sel.free ? (sel.i === 0 ? 'In ' + durationText(sel.months) + ', with just your regular payments' : 'In ' + durationText(sel.months) + ' · ' + soonerText(sel, base))
-    : 'Some debts have no monthly payment or last payment month set.';
+  $('pSub').textContent = !sel.free ? stuckText(sel)
+    : sel.i === 0 ? 'In ' + durationText(sel.months) + ', with just your regular payments'
+    : 'In ' + durationText(sel.months) + (base.free ? ' · ' + soonerText(sel, base) : ' · with no extra, some debts never clear');
   $('pOwed').textContent = whole(sel.total0);
   $('pExtra').textContent = sel.i === 0 ? '$0' : whole(sel.extra);
-  $('pInt').textContent = whole(sel.interest);
-  $('pSaved').textContent = sel.i === 0 ? '—' : whole(Math.max(0, base.interest - sel.interest));
+  // Interest only means something for a plan that ends; one that never ends keeps adding it
+  $('pInt').textContent = sel.free ? whole(sel.interest) : 'Keeps growing';
+  $('pSaved').textContent = sel.i === 0 || !sel.free ? '—' : base.free ? whole(Math.max(0, base.interest - sel.interest)) : 'All of it';
 
   // Plan cards
   const box = $('pPlans'); box.innerHTML = '';
   for (const p of plans) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'plan p' + p.i; b.dataset.p = p.i;
     b.setAttribute('aria-pressed', p.i === state.plan ? 'true' : 'false');
-    const gain = p.i === 0 ? (p.free ? 'In ' + durationText(p.months) : 'Not cleared') : soonerText(p, base);
+    const nStuck = p.debts.filter(d => !p.ends[d.id]).length;
+    const gain = !p.free ? (nStuck === 1 ? '1 debt never clears' : nStuck + ' debts never clear') : p.i === 0 ? 'In ' + durationText(p.months) : soonerText(p, base);
     b.innerHTML = '<span class="p-name"><i></i>' + esc(p.name) + '</span><span class="p-date">' + esc(freeText(p)) + '</span>'
       + '<span class="p-gain">' + (p.i && base.free && p.free && base.months > p.months ? '<b>' + esc(gain) + '</b>' : esc(gain)) + '</span>'
       + (p.i ? '<span class="p-gain">' + esc(whole(p.extra)) + ' extra a month</span>' : '<span class="p-gain">Regular payments only</span>');
     b.setAttribute('aria-label', p.name + ': debt-free ' + freeText(p) + ', ' + gain);
-    b.onclick = () => { state.plan = p.i; store('mm-plan', String(p.i)); renderAll(); };
+    b.onclick = () => { state.plan = p.i; store('mm-plan-share', String(p.share)); renderAll(); };
     box.append(b);
   }
 
@@ -1352,7 +1379,7 @@ function renderPayoff() {
   drawPayoffChart(plans);
 
   // Each debt: cleared month on the chosen plan, against no extra
-  const span = Math.max(1, ...plans.map(p => p.free ? p.months : Math.min(p.series.length - 1, 120)));
+  const span = payoffSpan(plans);
   const ul = $('pLines'); ul.innerHTML = '';
   $('pLinesFor').textContent = sel.name;
   $('pLinesKey').innerHTML = (sel.i ? '<span><i style="border-top-color:var(--p' + sel.i + ')"></i>' + esc(sel.name) + '</span>' : '') + '<span><i style="border-top-color:var(--p0);border-top-style:dashed"></i>No extra</span>';
@@ -1364,7 +1391,7 @@ function renderPayoff() {
     const len = e => e ? monthsBetween(start, e) + 1 : span;
     const n = r.end && r.baseEnd ? monthsBetween(r.end, r.baseEnd) : 0;
     const gain = sel.i === 0 ? (r.end ? 'in ' + durationText(len(r.end)) : 'no payment set') : !r.end ? 'not cleared' : !r.baseEnd ? 'cleared by the extra' : n > 0 ? durationText(n) + ' sooner' : 'same time';
-    li.innerHTML = '<div class="dl-top"><div><strong>' + esc(r.d.name || 'Debt') + '</strong><br><small class="num">' + esc(money(owedOf(r.d))) + ' · ' + (Number(r.d.rate) ? Number(r.d.rate) + '%' : 'interest-free') + '</small></div>'
+    li.innerHTML = '<div class="dl-top"><div><strong>' + esc(r.d.name || 'Debt') + '</strong><br><small class="num">' + esc(money(owedOf(r.d))) + ' · ' + (Number(r.d.rate) ? Number(r.d.rate) + '%' : 'interest\u2011free') + '</small></div>'
       + '<div class="dl-when">' + esc(r.end ? labelOf(r.end) : 'Not cleared') + '<em class="' + (sel.i && n > 0 ? 'gain' : '') + '">' + esc(gain) + '</em></div></div>'
       + '<div class="dl-track p' + sel.i + '">' + (sel.i ? '<span class="dl-base" style="width:' + Math.min(100, len(r.baseEnd) / span * 100) + '%"></span>' : '')
       + '<span class="dl-bar" style="width:' + Math.min(100, len(r.end) / span * 100) + '%' + (sel.i ? '' : ';opacity:.7') + '"></span></div>';
@@ -1382,7 +1409,7 @@ function renderPayoff() {
 
   // Table
   $('pTable').innerHTML = plans.map(p => '<tr><td>' + esc(p.short) + '</td><td class="num">' + esc(freeText(p)) + (p.free ? '<br><small style="color:var(--muted)">' + esc(durationText(p.months)) + '</small>' : '')
-    + '</td><td class="r num">' + (p.i ? esc(whole(p.extra)) : '$0') + '</td><td class="r num">' + esc(whole(p.interest)) + '</td></tr>').join('');
+    + '</td><td class="r num">' + (p.i ? esc(whole(p.extra)) : '$0') + '</td><td class="r num">' + (p.free ? esc(whole(p.interest)) : 'Keeps growing') + '</td></tr>').join('');
 
   const ks = keys();
   $('pFoot').textContent = 'Estimates from your Debts tab (owed, per month, interest) and each month’s Left over on the Budget tab, starting ' + labelOf(start) + '. '
@@ -1396,7 +1423,7 @@ function drawPayoffChart(plans) {
   const host = $('pChart'); host.innerHTML = '';
   const W = Math.max(260, host.clientWidth || 600), H = W < 420 ? 220 : 260;
   const ml = 46, mr = 14, mt = 22, mb = 26, iw = W - ml - mr, ih = H - mt - mb;
-  const N = Math.max(2, ...plans.map(p => p.free ? p.series.length - 1 : Math.min(p.series.length - 1, 120)));
+  const N = Math.max(2, payoffSpan(plans));
   const max = Math.max(1, ...plans.map(p => Math.max(...p.series.slice(0, N + 1))));
   const step = niceStep(max, 4), top = Math.ceil(max / step) * step;
   const x = i => ml + i / N * iw, y = v => mt + ih - v / top * ih;
@@ -1580,7 +1607,13 @@ $('prev').onclick = () => { const ks = keys(); setMonth(ks[ks.indexOf(state.curr
 $('next').onclick = () => { const ks = keys(); setMonth(ks[ks.indexOf(state.current) + 1]); };
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => setView(t.dataset.view));
 state.strategy = load('mm-strategy') === 'snowball' ? 'snowball' : 'avalanche';
-state.plan = [0, 1, 2, 3].includes(Number(load('mm-plan'))) && load('mm-plan') !== null ? Number(load('mm-plan')) : 3;
+// The chosen plan is remembered by its share of the leftover (older versions saved its position: 0–3 for none, 25%, 50%, all)
+state.plan = (() => {
+  let share = load('mm-plan-share');
+  if (share === null && load('mm-plan') !== null) share = [0, 0.25, 0.5, 1][Number(load('mm-plan'))];
+  const i = PLANS.findIndex(p => String(p.share) === String(share));
+  return i >= 0 ? i : PLANS.length - 1;
+})();
 state.payoffFree = load('mm-payoff-free') !== 'no';
 document.querySelectorAll('.fchip').forEach(c => c.onclick = () => { state.payoffFree = c.dataset.f === 'all'; store('mm-payoff-free', state.payoffFree ? 'yes' : 'no'); renderAll(); });
 document.querySelectorAll('.pchip').forEach(c => c.onclick = () => { state.strategy = c.dataset.s; store('mm-strategy', state.strategy); renderAll(); });
