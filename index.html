@@ -105,7 +105,7 @@ h1 { font-family: var(--display); font-weight: 800; font-size: clamp(28px, 7vw, 
 
 /* Summary block */
 .hero { background: var(--brand); color: var(--on-brand); border-radius: var(--r-lg); padding: 24px; display: grid; gap: 16px; position: relative; overflow: hidden; }
-.hero.neg { background: var(--signal); color: var(--on-signal); }
+.hero.neg { background: none; color: var(--fg); } /* only the top block turns red when over budget */
 .hero .label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .hero > div:first-child { grid-template-columns: minmax(0, 1fr); }
 .hero .big { font-family: var(--display); font-weight: 800; font-size: clamp(32px, 10vw, 64px); line-height: 1.05; white-space: nowrap; overflow: hidden; }
