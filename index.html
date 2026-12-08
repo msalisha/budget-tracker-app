@@ -1128,11 +1128,16 @@ function gripFor(it, li) {
   };
   return g;
 }
-// A spending line's copies in later months: same name, not yet ticked
+// A line's copies in later months, not yet ticked: a bill by its id or name, a spending line by its name
 const normName = v => (v || '').trim().toLowerCase();
-function laterSpending(it) {
-  const want = normName(it.name), match = x => x.section !== 'bills' && !x.paid && normName(x.name) === want;
-  return { match, months: want ? monthsFrom(state.current).slice(1).filter(k => state.months[k].items.some(match)) : [] };
+function laterCopies(it) {
+  const want = normName(it.name), isBill = it.section === 'bills';
+  const match = x => !x.paid && (isBill ? x.section === 'bills' && (x.id === it.id || (want && normName(x.name) === want)) : x.section !== 'bills' && want && normName(x.name) === want);
+  return { match, months: monthsFrom(state.current).slice(1).filter(k => state.months[k].items.some(match)) };
+}
+// Renaming a bill everywhere keeps any debt linked to it (Debts tab, Match budget to debts) pointing at the new name
+function relinkDebts(oldName, newName) {
+  for (const d of Object.values(state.debts)) if (billName(d) === normName(oldName)) saveDebt({ ...d, link: newName });
 }
 function itemRow(it, sortable) {
   const li = document.createElement('li');
@@ -1157,8 +1162,8 @@ function itemRow(it, sortable) {
   name.setAttribute('aria-label', 'Name'); name.readOnly = !state.canEdit;
   name.onchange = () => {
     const v = name.value.trim(), renameHere = () => saveItems(cur().items.map(x => x.id === it.id ? { ...x, name: v } : x));
-    if (it.section === 'bills' || normName(v) === normName(it.name)) { renameHere(); return; }
-    const { match, months } = laterSpending(it);
+    if (!v || normName(v) === normName(it.name)) { if (!v) name.value = it.name; else renameHere(); return; }
+    const { match, months } = laterCopies(it);
     if (!months.length) { renameHere(); return; }
     askScope({ month: labelOf(state.current), title: 'Rename it?',
       text: '“' + it.name + '” to “' + v + '”. It’s also in ' + laterText(months.length) + '.',
@@ -1167,6 +1172,7 @@ function itemRow(it, sortable) {
       all: () => {
         const patches = { [state.current]: { items: cur().items.map(x => x.id === it.id ? { ...x, name: v } : x) } };
         for (const k of months) patches[k] = { items: state.months[k].items.map(x => match(x) ? { ...x, name: v } : x) };
+        if (it.section === 'bills') relinkDebts(it.name, v);
         saveMonths(patches, 'Renamed “' + v + '” in ' + labelOf(state.current) + ' and ' + laterText(months.length));
       },
       cancel: () => { name.value = it.name; } });
@@ -1205,10 +1211,9 @@ function itemRow(it, sortable) {
   const del = document.createElement('button');
   del.className = 'del'; del.type = 'button'; del.textContent = '×';
   del.setAttribute('aria-label', 'Delete ' + (it.name || 'item'));
-  const isBill = it.section === 'bills';
   del.onclick = () => {
-    if (!isBill && !del.classList.contains('confirm')) {
-      const { match, months } = laterSpending(it);
+    if (!del.classList.contains('confirm')) {
+      const { match, months } = laterCopies(it);
       if (months.length) {
         askScope({ month: labelOf(state.current), title: 'Delete it?',
           text: '“' + (it.name || 'This line') + '” is also in ' + laterText(months.length) + '.',
@@ -1222,23 +1227,12 @@ function itemRow(it, sortable) {
           cancel: () => {} });
         return;
       }
-    }
-    if (!del.classList.contains('confirm')) {
-      // A bill is deleted from this month on, so the confirm names the month
-      del.classList.add('confirm'); del.textContent = isBill ? 'Delete from ' + labelOf(state.current) + ' on?' : 'Delete?'; li.classList.add('wide');
+      // Only in this month: a small tap-again confirm
+      del.classList.add('confirm'); del.textContent = 'Delete?'; li.classList.add('wide');
       setTimeout(() => { if (del.isConnected) { del.classList.remove('confirm'); del.textContent = '×'; li.classList.remove('wide'); } }, 3000);
       return;
     }
-    if (!isBill) { saveItems(cur().items.filter(x => x.id !== it.id), 'Deleted ' + (it.name || 'item')); return; }
-    // Bills: gone from this month and every later month; ticked (already paid) copies in later months stay
-    const same = x => x.section === 'bills' && (it.id ? x.id === it.id : x.name === it.name);
-    const patches = { [state.current]: { items: cur().items.filter(x => x.id !== it.id) } };
-    let later = 0;
-    for (const k of monthsFrom(state.current).slice(1)) {
-      const items = state.months[k].items, next = items.filter(x => !(same(x) && !x.paid));
-      if (next.length !== items.length) { patches[k] = { items: next }; later++; }
-    }
-    saveMonths(patches, 'Removed ' + (it.name || 'bill') + ' from ' + labelOf(state.current) + (later ? ' and ' + later + ' later month' + (later === 1 ? '' : 's') : ''));
+    saveItems(cur().items.filter(x => x.id !== it.id), 'Deleted ' + (it.name || 'item'));
   };
   if (!state.canEdit) del.hidden = true;
   li.append(tick, name, amt, del);
