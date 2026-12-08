@@ -883,7 +883,7 @@ tbody tr:hover td { background: var(--hover); }
       <button type="button" class="app-btn primary" id="amtAll">This month and all later ones</button>
       <button type="button" class="app-btn" id="amtOne">Just this month</button>
     </div>
-    <p class="amt-note">Months with a different amount, like a smaller final instalment, and lines already ticked as paid stay as they are.</p>
+    <p class="amt-note" id="amtNote"></p>
     <button type="button" class="linkbtn" id="amtCancel">Cancel</button>
   </div>
 </dialog>
@@ -1128,6 +1128,12 @@ function gripFor(it, li) {
   };
   return g;
 }
+// A spending line's copies in later months: same name, not yet ticked
+const normName = v => (v || '').trim().toLowerCase();
+function laterSpending(it) {
+  const want = normName(it.name), match = x => x.section !== 'bills' && !x.paid && normName(x.name) === want;
+  return { match, months: want ? monthsFrom(state.current).slice(1).filter(k => state.months[k].items.some(match)) : [] };
+}
 function itemRow(it, sortable) {
   const li = document.createElement('li');
   li.className = 'item' + (it.paid ? ' paid' : '');
@@ -1149,7 +1155,22 @@ function itemRow(it, sortable) {
   const name = document.createElement('input');
   name.className = 'name'; name.value = it.name; name.id = 'n-' + state.current + '-' + it.id;
   name.setAttribute('aria-label', 'Name'); name.readOnly = !state.canEdit;
-  name.onchange = () => { const v = name.value.trim(); saveItems(cur().items.map(x => x.id === it.id ? { ...x, name: v } : x)); };
+  name.onchange = () => {
+    const v = name.value.trim(), renameHere = () => saveItems(cur().items.map(x => x.id === it.id ? { ...x, name: v } : x));
+    if (it.section === 'bills' || normName(v) === normName(it.name)) { renameHere(); return; }
+    const { match, months } = laterSpending(it);
+    if (!months.length) { renameHere(); return; }
+    askScope({ month: labelOf(state.current), title: 'Rename it?',
+      text: '“' + it.name + '” to “' + v + '”. It’s also in ' + laterText(months.length) + '.',
+      note: 'Lines already ticked as paid keep their name.',
+      one: () => saveItems(cur().items.map(x => x.id === it.id ? { ...x, name: v } : x), 'Renamed in ' + labelOf(state.current) + ' only'),
+      all: () => {
+        const patches = { [state.current]: { items: cur().items.map(x => x.id === it.id ? { ...x, name: v } : x) } };
+        for (const k of months) patches[k] = { items: state.months[k].items.map(x => match(x) ? { ...x, name: v } : x) };
+        saveMonths(patches, 'Renamed “' + v + '” in ' + labelOf(state.current) + ' and ' + laterText(months.length));
+      },
+      cancel: () => { name.value = it.name; } });
+  };
   const amt = document.createElement('input');
   amt.className = 'amt num'; amt.value = money(it.amount); amt.inputMode = 'decimal'; amt.id = 'a-' + state.current + '-' + it.id;
   amt.setAttribute('aria-label', 'Amount for ' + (it.name || 'item')); amt.readOnly = !state.canEdit;
@@ -1186,6 +1207,22 @@ function itemRow(it, sortable) {
   del.setAttribute('aria-label', 'Delete ' + (it.name || 'item'));
   const isBill = it.section === 'bills';
   del.onclick = () => {
+    if (!isBill && !del.classList.contains('confirm')) {
+      const { match, months } = laterSpending(it);
+      if (months.length) {
+        askScope({ month: labelOf(state.current), title: 'Delete it?',
+          text: '“' + (it.name || 'This line') + '” is also in ' + laterText(months.length) + '.',
+          note: 'Lines already ticked as paid stay. Earlier months aren’t touched.',
+          one: () => saveItems(cur().items.filter(x => x.id !== it.id), 'Deleted ' + (it.name || 'item') + ' from ' + labelOf(state.current) + ' only'),
+          all: () => {
+            const patches = { [state.current]: { items: cur().items.filter(x => x.id !== it.id) } };
+            for (const k of months) patches[k] = { items: state.months[k].items.filter(x => !match(x)) };
+            saveMonths(patches, 'Removed ' + (it.name || 'item') + ' from ' + labelOf(state.current) + ' and ' + laterText(months.length));
+          },
+          cancel: () => {} });
+        return;
+      }
+    }
     if (!del.classList.contains('confirm')) {
       // A bill is deleted from this month on, so the confirm names the month
       del.classList.add('confirm'); del.textContent = isBill ? 'Delete from ' + labelOf(state.current) + ' on?' : 'Delete?'; li.classList.add('wide');
@@ -1930,8 +1967,16 @@ $('addForm').onsubmit = e => {
 
 // The question after changing an amount that also appears in later months
 function askAmount(q) {
+  askScope({ ...q, title: 'Change the amount?',
+    text: '“' + q.name + '” from ' + money(q.from) + ' to ' + money(q.to) + '. It’s also in ' + q.count + ' later month' + (q.count === 1 ? '' : 's') + ' at ' + money(q.from) + '.',
+    note: 'Months with a different amount, like a smaller final instalment, and lines already ticked as paid stay as they are.' });
+}
+const laterText = n => n + ' later month' + (n === 1 ? '' : 's');
+// Asks whether a change applies to this month and all later ones, or just this month (amounts, renames, deletes)
+function askScope(q) {
   const sheet = $('amtSheet');
-  $('amtText').textContent = '“' + q.name + '” from ' + money(q.from) + ' to ' + money(q.to) + '. It’s also in ' + q.count + ' later month' + (q.count === 1 ? '' : 's') + ' at ' + money(q.from) + '.';
+  $('amtTitle').textContent = q.title; $('amtText').textContent = q.text; $('amtNote').textContent = q.note || '';
+  $('amtNote').hidden = !q.note;
   $('amtAll').textContent = 'This month and all later ones';
   $('amtOne').textContent = 'Just ' + q.month;
   let done = false;
