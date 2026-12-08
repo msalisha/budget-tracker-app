@@ -174,7 +174,7 @@ li.item.sortable { grid-template-columns: 22px 32px minmax(0, 1fr) auto 32px; pa
 li.item.sortable.wide { grid-template-columns: 22px 32px minmax(0, 1fr) auto auto; }
 .grip { width: 22px; height: 36px; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; padding: 0; border-radius: var(--r-sm); cursor: grab; touch-action: none; }
 .grip svg { width: 10px; height: 16px; }
-.grip:hover, .grip:focus-visible { color: var(--c-spend-text); background: var(--surface-2); }
+.grip:hover, .grip:focus-visible { color: var(--fg); background: var(--surface-2); }
 li.item.dragging { position: relative; z-index: 2; background: var(--surface-2); border-radius: var(--r-sm); box-shadow: 0 8px 24px var(--shadow); }
 li.item.dragging .grip { cursor: grabbing; color: var(--c-spend-text); }
 body.is-dragging { user-select: none; -webkit-user-select: none; }
@@ -736,7 +736,7 @@ tbody tr:hover td { background: var(--hover); }
       </div>
 
       <div class="foot">
-        <span>Tap a circle to mark it paid. Tap a name or amount to change it. Drag the dots on a spending line to move it.</span>
+        <span>Tap a circle to mark it paid. Tap a name or amount to change it. Drag the dots on a line to move it; later months follow.</span>
         <span style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn ghost" id="untickAll" type="button">Untick all</button>
           <button class="btn ghost" id="newMonth" type="button" hidden>Start next month</button>
@@ -1085,11 +1085,25 @@ function totals(m) {
 
 const GRIP = '<svg viewBox="0 0 10 16" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="3" r="1.5"/><circle cx="7.5" cy="3" r="1.5"/><circle cx="2.5" cy="8" r="1.5"/><circle cx="7.5" cy="8" r="1.5"/><circle cx="2.5" cy="13" r="1.5"/><circle cx="7.5" cy="13" r="1.5"/></svg>';
 // Put the listed spending lines in the order of `ids`; everything else keeps its place. Returns true if anything moved.
+// Put the dragged lines in the order of `ids`; everything else keeps its place. Returns true if anything moved.
+// The new order is copied to every later month: lines with the same names (in that section) take the same order
+// there; lines a later month has that this one doesn't stay where they are. Earlier months keep their order.
 function reorderItems(ids) {
   const items = cur().items, byId = Object.fromEntries(items.map(i => [i.id, i])), set = new Set(ids);
   let j = 0; const out = items.map(i => set.has(i.id) ? byId[ids[j++]] : i);
   if (out.every((x, k) => x === items[k])) return false;
-  saveItems(out); return true;
+  const isBill = byId[ids[0]] && byId[ids[0]].section === 'bills', inSec = x => (x.section === 'bills') === isBill;
+  const order = out.filter(inSec).map(x => normName(x.name));
+  const rank = x => order.indexOf(normName(x.name));
+  const patches = { [state.current]: { items: out } };
+  let later = 0;
+  for (const k of monthsFrom(state.current).slice(1)) {
+    const its = state.months[k].items, ranked = its.filter(x => inSec(x) && rank(x) >= 0);
+    const sorted = ranked.slice().sort((a, b) => rank(a) - rank(b));
+    let n = 0; const next = its.map(x => inSec(x) && rank(x) >= 0 ? sorted[n++] : x);
+    if (next.some((x, i) => x !== its[i])) { patches[k] = { items: next }; later++; }
+  }
+  saveMonths(patches, later ? 'Same order in ' + laterText(later) : undefined); return true;
 }
 function gripFor(it, li) {
   const g = document.createElement('button'); g.type = 'button'; g.className = 'grip'; g.innerHTML = GRIP; g.id = 'mv-' + it.id;
@@ -1245,7 +1259,7 @@ function renderList(ul, items, which) {
   ul.innerHTML = '';
   const todo = items.filter(it => !it.paid), paid = items.filter(it => it.paid);
   if (!todo.length) { const li = document.createElement('li'); li.className = 'empty-row'; li.textContent = paid.length ? 'All paid for this month.' : 'Nothing here yet. Add one below.'; ul.appendChild(li); }
-  todo.forEach(it => ul.appendChild(itemRow(it, which === 'spending')));
+  todo.forEach(it => ul.appendChild(itemRow(it, true)));   // bills and spending can both be dragged into order
   if (!paid.length) return;
   const open = !!(state.showPaid || {})[which];
   const li = document.createElement('li'); li.className = 'item moved';
