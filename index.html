@@ -601,6 +601,14 @@ tbody tr:hover td { background: var(--hover); }
 .tabbar .tab[aria-selected="true"] svg { background: var(--lead); stroke: var(--on-fill); border-color: var(--ink); box-shadow: var(--sh-sm); }
 .tabbar .tab span { box-shadow: none; }
 .tabbar #tabBudget[aria-selected="false"] svg, .tabbar #tabDebts[aria-selected="false"] svg, .tabbar #tabPayoff[aria-selected="false"] svg { opacity: .85; }
+/* The question after adding a spending line: one-off or every month */
+.add-ask { background: var(--surface); border: var(--bw) solid var(--ink); box-shadow: var(--sh); border-radius: var(--r-lg); padding: 16px; display: grid; gap: 12px; }
+.add-ask[hidden] { display: none; }
+.add-ask p { margin: 0; font: 800 16px var(--sans); color: var(--fg); }
+.add-ask .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; }
+.add-ask .linkbtn { justify-self: start; margin: 0; }
+@media (prefers-reduced-motion: no-preference) { .add-ask:not([hidden]) { animation: rise .3s cubic-bezier(.2, 1.3, .4, 1); } }
+
 /* ---------- Motion (off when the phone asks for less motion) ---------- */
 @media (prefers-reduced-motion: no-preference) {
   /* Stickers press in when tapped */
@@ -713,6 +721,11 @@ tbody tr:hover td { background: var(--hover); }
         <select id="addSec" aria-label="Section"><option value="spending">Spending</option><option value="bills">Bill</option></select>
         <button class="btn" type="submit">Add</button>
       </form>
+      <div class="add-ask" id="addAsk" role="group" aria-labelledby="addAskQ" hidden>
+        <p id="addAskQ"></p>
+        <div class="form-row"><button type="button" class="btn ghost" id="addOnce">Just this month</button><button type="button" class="btn" id="addEvery">Every month</button></div>
+        <button type="button" class="linkbtn" id="addAskCancel">Cancel</button>
+      </div>
 
       <div class="foot">
         <span>Tap a circle to mark it paid. Tap a name or amount to change it. Drag the dots on a spending line to move it.</span>
@@ -1240,6 +1253,12 @@ function debtField(d, key, label, kind) {
     else if (i.value.trim() === '') v = kind === 'rate' ? 0 : null;
     else { v = parseAmt(i.value); if (v === null) { i.value = show(); toast(kind === 'rate' ? 'Type a rate, like 19.95' : 'Type a number, like 1200'); return; } }
     if (key === 'owed' && v === null) v = 0;
+    if (key === 'monthly' && v > 0) {
+      const b = debtPaymentToBudget(d, v);
+      saveDebt({ ...d, [key]: v }, b.n ? undefined : 'Saved ' + (d.name || 'debt'));
+      if (b.n) saveMonths(b.patches, (d.name || 'Debt') + ': ' + money(v) + ' a month on the Budget tab from ' + labelOf(b.first) + (b.n > 1 ? ' (' + b.n + ' months)' : ''));
+      return;
+    }
     saveDebt({ ...d, [key]: v }, 'Saved ' + (d.name || 'debt'));
   };
   l.append(sp, i); return l;
@@ -1287,6 +1306,21 @@ function debtRow(d) {
 // Each debt's repayment bill should appear in every budget month up to its last payment, and not after.
 // Only debts that already have a bill in the budget are touched; pay-later debts with no bill are left out.
 const billName = d => (d.link || d.name || '').trim().toLowerCase();
+// A debt's new monthly payment, carried into its bill on the Budget tab from this month on.
+// Only months at the bill's usual amount change: a different final instalment, and bills already ticked, stay as they are.
+function debtPaymentToBudget(d, to) {
+  const want = billName(d), patches = {}; let base = null, first = null, n = 0;
+  if (!want) return { patches, n };
+  for (const k of monthsFrom(calNow())) {
+    const items = state.months[k].items, bill = findBill(items, want);
+    if (!bill || bill.paid) continue;
+    if (base === null) base = round2(Number(bill.amount) || 0);
+    if (round2(Number(bill.amount) || 0) !== base || base === round2(to)) continue;
+    patches[k] = { items: items.map(x => x === bill ? { ...x, amount: to } : x) };
+    first = first || k; n++;
+  }
+  return { patches, n, first };
+}
 const findBill = (items, want) => items.find(i => i.section === 'bills' && (i.name || '').trim().toLowerCase() === want);
 // "Mar–May 2027", "Dec 2030 – Sep 2033", "Feb 2027"
 function monthRanges(ks) {
@@ -1841,8 +1875,14 @@ $('addForm').onsubmit = e => {
   if (!name) { toast('Give the expense a name'); return; }
   if (n === null) { toast('Type an amount, like 45 or 45.50'); return; }
   const it = { id: 'i' + Date.now().toString(36), name, amount: n, section: $('addSec').value, paid: false };
-  if (it.section !== 'bills') saveItems([...cur().items, it], 'Added ' + name);
-  else {
+  if (it.section !== 'bills') {
+    // Spending: ask whether it's a one-off or every month (no need to ask when there are no later months)
+    if (!monthsFrom(state.current).slice(1).length) { addSpending(it, false); return; }
+    state.pendingSpend = it;
+    $('addAskQ').textContent = 'Is “' + name + '” a one-off for ' + labelOf(state.current) + ', or every month from then on?';
+    $('addAsk').hidden = false; $('addOnce').focus();
+    return;
+  } else {
     // A new bill goes into this month and every later month, with the same id so later edits and deletes carry forward.
     // It goes at the end of each month's bills. A later month that already has a bill by that name is skipped.
     const want = name.toLowerCase(), withBill = items => {
@@ -1860,6 +1900,25 @@ $('addForm').onsubmit = e => {
   }
   $('addName').value = ''; $('addAmt').value = ''; $('addName').focus();
 };
+
+// Adds a spending line to this month, or to this month and every later month (same id; a month that already
+// has a spending line by that name is skipped). Each line still changes one month at a time afterwards.
+function addSpending(it, every) {
+  const want = it.name.toLowerCase(), patches = { [state.current]: { items: [...cur().items, { ...it }] } };
+  let later = 0;
+  if (every) for (const k of monthsFrom(state.current).slice(1)) {
+    const items = state.months[k].items;
+    if (items.some(x => x.section !== 'bills' && (x.name || '').trim().toLowerCase() === want)) continue;
+    patches[k] = { items: [...items, { ...it }] }; later++;
+  }
+  saveMonths(patches, 'Added ' + it.name + ' to ' + labelOf(state.current) + (later ? ' and ' + later + ' later month' + (later === 1 ? '' : 's') : ''));
+  closeAddAsk(); $('addName').value = ''; $('addAmt').value = ''; $('addName').focus();
+}
+function closeAddAsk() { state.pendingSpend = null; $('addAsk').hidden = true; }
+$('addOnce').onclick = () => { if (state.pendingSpend) addSpending(state.pendingSpend, false); };
+$('addEvery').onclick = () => { if (state.pendingSpend) addSpending(state.pendingSpend, true); };
+$('addAskCancel').onclick = () => { closeAddAsk(); $('addName').focus(); };
+['addName', 'addAmt', 'addSec'].forEach(id => $(id).addEventListener('input', () => { if (state.pendingSpend) closeAddAsk(); }));
 
 $('matchBtn').onclick = () => { state.openDebt = null; state.addingDebt = false; showMatch(); $('matchPanel').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
 $('matchCancel').onclick = () => { state.matchOpen = false; renderAll(); };
