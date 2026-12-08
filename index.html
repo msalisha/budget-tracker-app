@@ -601,6 +601,14 @@ tbody tr:hover td { background: var(--hover); }
 .tabbar .tab[aria-selected="true"] svg { background: var(--lead); stroke: var(--on-fill); border-color: var(--ink); box-shadow: var(--sh-sm); }
 .tabbar .tab span { box-shadow: none; }
 .tabbar #tabBudget[aria-selected="false"] svg, .tabbar #tabDebts[aria-selected="false"] svg, .tabbar #tabPayoff[aria-selected="false"] svg { opacity: .85; }
+/* The question after changing an amount that's also in later months */
+.amt-choices { display: grid; gap: 10px; }
+.amt-choices .app-btn { width: 100%; }
+.amt-sheet .amt-note { font-size: 13px; }
+.amt-sheet .linkbtn { justify-self: start; margin: 0; }
+.amt-sheet #amtText { color: var(--fg); font-size: 15px; }
+.amt-sheet h2:focus { outline: none; }
+
 /* The question after adding a spending line: one-off or every month */
 .add-ask { background: var(--surface); border: var(--bw) solid var(--ink); box-shadow: var(--sh); border-radius: var(--r-lg); padding: 16px; display: grid; gap: 12px; }
 .add-ask[hidden] { display: none; }
@@ -868,6 +876,17 @@ tbody tr:hover td { background: var(--hover); }
 <div class="toast" id="toast" hidden></div>
 <div class="statusbar-fill" aria-hidden="true"></div>
 <input type="file" id="importFile" class="visually-hidden" accept=".json,application/json" tabindex="-1" aria-hidden="true">
+<dialog class="sheet amt-sheet" id="amtSheet" aria-labelledby="amtTitle">
+  <div class="sheet-body">
+    <div><h2 id="amtTitle" tabindex="-1" autofocus>Change the amount?</h2><p id="amtText"></p></div>
+    <div class="amt-choices">
+      <button type="button" class="app-btn primary" id="amtAll">This month and all later ones</button>
+      <button type="button" class="app-btn" id="amtOne">Just this month</button>
+    </div>
+    <p class="amt-note">Months with a different amount, like a smaller final instalment, and lines already ticked as paid stay as they are.</p>
+    <button type="button" class="linkbtn" id="amtCancel">Cancel</button>
+  </div>
+</dialog>
 <dialog class="sheet" id="lookSheet" aria-labelledby="lookTitle">
   <button type="button" class="close" id="lookClose" aria-label="Close">×</button>
   <div class="sheet-body">
@@ -1139,18 +1158,26 @@ function itemRow(it, sortable) {
   amt.onchange = () => {
     const n = parseAmt(amt.value);
     if (n === null) { amt.value = money(it.amount); toast('Type a number, like 45 or 45.50'); return; }
-    if (it.section !== 'bills') { saveItems(cur().items.map(x => x.id === it.id ? { ...x, amount: n } : x)); return; }
-    // A bill's new amount carries into later months that had the same old amount.
-    // Months with a different amount, like a smaller final instalment, are left alone.
-    const old = round2(Number(it.amount) || 0), same = x => it.id ? x.id === it.id : x.section === 'bills' && x.name === it.name;
-    const patches = { [state.current]: { items: cur().items.map(x => x.id === it.id ? { ...x, amount: n } : x) } };
-    let later = 0;
-    for (const k of monthsFrom(state.current).slice(1)) {
-      const items = state.months[k].items; let hit = false;
-      const next = items.map(x => { if (same(x) && round2(Number(x.amount) || 0) === old) { hit = true; return { ...x, amount: n }; } return x; });
-      if (hit) { patches[k] = { items: next }; later++; }
-    }
-    saveMonths(patches, later ? (it.name || 'Bill') + ' updated in ' + labelOf(state.current) + ' and ' + later + ' later month' + (later === 1 ? '' : 's') : undefined);
+    const old = round2(Number(it.amount) || 0);
+    if (round2(n) === old) { amt.value = money(it.amount); return; }
+    // The same line in later months: a bill by its id or name, a spending line by its name. Only copies at the
+    // same old amount and not yet ticked count, so a different final instalment or a paid month is left alone.
+    const norm = v => (v || '').trim().toLowerCase(), isBill = it.section === 'bills';
+    const same = x => isBill ? x.section === 'bills' && (x.id === it.id || norm(x.name) === norm(it.name)) : x.section !== 'bills' && norm(x.name) === norm(it.name);
+    const match = x => same(x) && !x.paid && round2(Number(x.amount) || 0) === old;
+    const later = monthsFrom(state.current).slice(1).filter(k => state.months[k].items.some(match));
+    const label = it.name || (isBill ? 'Bill' : 'Item');
+    const justThis = () => saveItems(cur().items.map(x => x.id === it.id ? { ...x, amount: n } : x), later.length ? label + ': ' + money(n) + ' in ' + labelOf(state.current) + ' only' : undefined);
+    if (!later.length) { justThis(); return; }
+    // It's in later months too: ask whether to change just this month or this month and all the later ones
+    askAmount({ name: label, from: old, to: n, month: labelOf(state.current), count: later.length,
+      one: justThis,
+      all: () => {
+        const patches = { [state.current]: { items: cur().items.map(x => x.id === it.id ? { ...x, amount: n } : x) } };
+        for (const k of later) patches[k] = { items: state.months[k].items.map(x => match(x) ? { ...x, amount: n } : x) };
+        saveMonths(patches, label + ': ' + money(n) + ' in ' + labelOf(state.current) + ' and ' + later.length + ' later month' + (later.length === 1 ? '' : 's'));
+      },
+      cancel: () => { amt.value = money(it.amount); } });
   };
   amt.onkeydown = e => { if (e.key === 'Enter') amt.blur(); };
   name.onkeydown = e => { if (e.key === 'Enter') name.blur(); };
@@ -1900,6 +1927,23 @@ $('addForm').onsubmit = e => {
   }
   $('addName').value = ''; $('addAmt').value = ''; $('addName').focus();
 };
+
+// The question after changing an amount that also appears in later months
+function askAmount(q) {
+  const sheet = $('amtSheet');
+  $('amtText').textContent = '“' + q.name + '” from ' + money(q.from) + ' to ' + money(q.to) + '. It’s also in ' + q.count + ' later month' + (q.count === 1 ? '' : 's') + ' at ' + money(q.from) + '.';
+  $('amtAll').textContent = 'This month and all later ones';
+  $('amtOne').textContent = 'Just ' + q.month;
+  let done = false;
+  const finish = fn => { if (done) return; done = true; if (sheet.open && sheet.close) sheet.close(); else sheet.removeAttribute('open'); fn(); };
+  $('amtAll').onclick = () => finish(q.all);
+  $('amtOne').onclick = () => finish(q.one);
+  $('amtCancel').onclick = () => finish(q.cancel);
+  sheet.onclick = e => { if (e.target === sheet) finish(q.cancel); };
+  sheet.oncancel = e => { e.preventDefault(); finish(q.cancel); };   // the Escape key
+  if (sheet.showModal) sheet.showModal(); else sheet.setAttribute('open', '');
+  $('amtTitle').focus();   // not a button: the Enter that saved the amount mustn't also pick an answer
+}
 
 // Adds a spending line to this month, or to this month and every later month (same id; a month that already
 // has a spending line by that name is skipped). Each line still changes one month at a time afterwards.
