@@ -137,6 +137,7 @@ h1 { font-family: var(--display); font-weight: 800; font-size: clamp(28px, 7vw, 
 
 /* Filter */
 .filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.debt-filters { margin: 4px 0 14px; }
 .chip { border: 1px solid var(--line); background: transparent; border-radius: 99px; padding: 6px 14px; font-weight: 600; font-size: 14px; color: var(--muted); }
 .chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 
@@ -775,6 +776,11 @@ tbody tr:hover td { background: var(--hover); }
       <section class="list" aria-labelledby="hDebts">
         <div class="list-head fold"><h2 id="hDebts"><button type="button" class="sec-toggle" data-sec="debts" aria-controls="debtsBody">Debts<i class="chev" aria-hidden="true"></i></button></h2><span class="tot num" id="dRepaid"></span></div>
         <div class="sec-body" id="debtsBody" data-part="debts">
+        <div class="filters debt-filters" role="group" aria-label="Show debts">
+          <button type="button" class="chip dchip" data-f="all" aria-pressed="true">All</button>
+          <button type="button" class="chip dchip" data-f="free" aria-pressed="false">Interest-free</button>
+          <button type="button" class="chip dchip" data-f="interest" aria-pressed="false">Charging interest</button>
+        </div>
         <ul class="items" id="lDebts"></ul>
 
       <button type="button" class="add-debt-btn" id="addDebtBtn" aria-expanded="false" aria-controls="debtForm">+ Add a debt</button>
@@ -1472,12 +1478,17 @@ function renderDebts() {
   $('dNet').textContent = money(have - total);
   $('sumAssets').innerHTML = '<b>' + esc(money(have)) + '</b> in total';
   for (const [id, k] of ASSETS) { const el = $(id); if (document.activeElement !== el) el.value = money(a[k]); el.readOnly = !state.canEdit; }
-  $('dRepaid').innerHTML = '<b>' + esc(money(total)) + '</b> owed · ' + owing.length + (owing.length === 1 ? ' debt' : ' debts');
+  // Filter: all, interest-free (no rate) or charging interest. The summary at the top always counts every debt.
+  const f = state.debtFilter, isFree = d => !(Number(d.rate) > 0);
+  document.querySelectorAll('.dchip').forEach(c => c.setAttribute('aria-pressed', c.dataset.f === f ? 'true' : 'false'));
+  const shown = f === 'free' ? ds.filter(isFree) : f === 'interest' ? ds.filter(d => !isFree(d)) : ds;
+  const sOwing = shown.filter(d => owedOf(d) > 0), sTotal = shown.reduce((s, d) => s + owedOf(d), 0);
+  $('dRepaid').innerHTML = '<b>' + esc(money(sTotal)) + '</b> owed · ' + sOwing.length + (sOwing.length === 1 ? ' debt' : ' debts');
   // Keep the cursor where it was when a save redraws the list
   const focusId = document.activeElement && document.activeElement.closest('#lDebts') ? document.activeElement.id : null;
   const ul = $('lDebts'); ul.innerHTML = '';
-  if (!ds.length) { const li = document.createElement('li'); li.className = 'empty-row'; li.textContent = 'No debts yet. Add one below.'; ul.appendChild(li); }
-  ds.forEach(d => ul.appendChild(debtRow(d)));
+  if (!shown.length) { const li = document.createElement('li'); li.className = 'empty-row'; li.textContent = !ds.length ? 'No debts yet. Add one below.' : f === 'free' ? 'No interest-free debts.' : 'No debts charging interest.'; ul.appendChild(li); }
+  shown.forEach(d => ul.appendChild(debtRow(d)));
   if (focusId && $(focusId)) $(focusId).focus();
 }
 
@@ -1910,6 +1921,8 @@ state.plan = (() => {
   return i >= 0 ? i : PLANS.length - 1;
 })();
 state.payoffFree = load('mm-payoff-free') !== 'no';
+state.debtFilter = ['free', 'interest'].includes(load('mm-debt-filter')) ? load('mm-debt-filter') : 'all';
+document.querySelectorAll('.dchip').forEach(c => c.onclick = () => { state.debtFilter = c.dataset.f; store('mm-debt-filter', state.debtFilter); state.openDebt = null; renderAll(); });
 document.querySelectorAll('.fchip').forEach(c => c.onclick = () => { state.payoffFree = c.dataset.f === 'all'; store('mm-payoff-free', state.payoffFree ? 'yes' : 'no'); renderAll(); });
 document.querySelectorAll('.pchip').forEach(c => c.onclick = () => { state.strategy = c.dataset.s; store('mm-strategy', state.strategy); renderAll(); });
 { let w = innerWidth, t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (innerWidth === w) return; w = innerWidth; fitBig(); if (state.view === 'payoff' && cur()) renderPayoff(); }, 150); }); }
